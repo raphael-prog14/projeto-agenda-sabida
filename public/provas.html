@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agenda Inteligente - Provas</title>
+  <link rel="stylesheet" href="estilo.css">
+  <style>:root{ --cor-card:#d32f2f; }</style>
+</head>
+<body>
+  <header>📌 Cadastro de Provas</header>
+  <div class="container">
+    <a class="voltar" href="dashboard.html">← Voltar ao Dashboard</a>
+    <div class="formulario">
+      <h2>Nova Prova</h2>
+      <label for="disciplina">Disciplina</label>
+      <select id="disciplina"><option>Linguagens</option><option>Matemática</option><option>Ciências Humanas</option><option>Ciências da Natureza</option><option>Disciplinas Técnicas</option></select>
+      <label for="nome">Nome da Prova</label><input type="text" id="nome">
+      <label for="data">Data</label><input type="date" id="data">
+      <label for="hora">Horário</label><input type="time" id="hora">
+      <label for="tema">Tema</label><input type="text" id="tema">
+      <label for="conteudo">Conteúdo</label><textarea id="conteudo"></textarea>
+      <label for="prioridade">Prioridade</label>
+      <select id="prioridade"><option>Normal</option><option>Média</option><option>Importante</option></select>
+      <label for="obs">Observações</label><textarea id="obs"></textarea>
+      <button onclick="salvar()">Salvar Prova</button>
+    </div>
+    <div id="listaProvas"></div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (!exigirLogin()) return;
+      carregarProvas();
+    });
+
+    async function carregarProvas() {
+      const lista = document.getElementById('listaProvas');
+      try {
+        const provas = await api('/api/provas');
+        provas.sort((a, b) => `${a.data} ${a.hora || ''}`.localeCompare(`${b.data} ${b.hora || ''}`));
+        if (provas.length === 0) { lista.innerHTML = '<p class="vazio">Nenhuma prova cadastrada.</p>'; return; }
+        lista.innerHTML = provas.map((p) => `
+          <div class="card">
+            <h3>${escapeHtml(p.nome)} (${escapeHtml(p.disciplina)})</h3>
+            <p><b>Data:</b> ${escapeHtml(dataHoraTexto(p))}</p>
+            ${p.tema ? `<p><b>Tema:</b> ${escapeHtml(p.tema)}</p>` : ''}
+            ${p.conteudo ? `<p><b>Conteúdo:</b> ${escapeHtml(p.conteudo)}</p>` : ''}
+            ${p.obs ? `<p><b>Observações:</b> ${escapeHtml(p.obs)}</p>` : ''}
+            <p><b>Prioridade:</b> ${escapeHtml(p.prioridade)}</p>
+            <div class="acoes"><button class="btn-excluir" onclick="excluir('${escapeHtml(p.id)}')">Excluir</button></div>
+          </div>`).join('');
+      } catch (err) {
+        console.error(err);
+        lista.innerHTML = '<p class="vazio">Erro ao carregar provas.</p>';
+      }
+    }
+
+    async function salvar() {
+      const corpo = {};
+      ['disciplina', 'nome', 'data', 'hora', 'tema', 'conteudo', 'prioridade', 'obs'].forEach((id) => { corpo[id] = document.getElementById(id).value; });
+      if (!corpo.nome.trim() || !corpo.data) { alert('Preencha o Nome e a Data da Prova!'); return; }
+      try {
+        await api('/api/provas', { method: 'POST', body: corpo });
+        ['nome', 'data', 'hora', 'tema', 'conteudo', 'obs'].forEach((id) => { document.getElementById(id).value = ''; });
+        carregarProvas();
+      } catch (err) { alert(err.message); }
+    }
+
+    async function excluir(id) {
+      if (!confirm('Excluir esta prova?')) return;
+      try { await api('/api/provas/' + id, { method: 'DELETE' }); carregarProvas(); }
+      catch (err) { alert(err.message); }
+    }
+  </script>
+</body>
+</html>

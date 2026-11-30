@@ -1,0 +1,19 @@
+*{ margin:0; padding:0; box-sizing:border-box; font-family:Arial,Helvetica,sans-serif; }
+:root{ --cor-card:#1565C0; }
+body{ background:#eef3f8; }
+header{ background:#1565C0; color:white; padding:20px; text-align:center; font-size:26px; font-weight:bold; }
+.container{ width:95%; max-width:1100px; margin:20px auto; padding:0 0 20px; }
+.voltar{ display:inline-block; margin-bottom:20px; font-weight:bold; color:#1565C0; }
+.formulario{ background:white; padding:20px; border-radius:15px; box-shadow:0 5px 15px rgba(0,0,0,.1); }
+label{ font-weight:bold; }
+input, textarea, select{ width:100%; padding:10px; margin-top:5px; margin-bottom:15px; border-radius:8px; border:1px solid #ccc; font-size:15px; }
+textarea{ min-height:90px; resize:vertical; }
+button{ background:#1565C0; color:white; border:none; padding:12px; font-size:16px; border-radius:8px; cursor:pointer; width:100%; }
+.card{ background:white; padding:15px; margin-top:15px; border-radius:12px; box-shadow:0 3px 10px rgba(0,0,0,.1); border-left:8px solid var(--cor-card); word-break:break-word; }
+.card p{ margin-top:4px; }
+.card.concluida{ opacity:.6; }
+.acoes{ display:flex; gap:8px; margin-top:10px; }
+.btn-excluir, .btn-concluir{ width:auto; padding:8px 14px; font-size:14px; border-radius:6px; color:white; }
+.btn-excluir{ background:#d32f2f; }
+.btn-concluir{ background:#2e7d32; }
+.vazio{ text-align:center; color:#666; margin-top:20px; }

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agenda Inteligente - Atividades</title>
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <header>📝 Atividades Escolares</header>
+  <div class="container">
+    <a class="voltar" href="dashboard.html">← Voltar ao Dashboard</a>
+    <div class="formulario">
+      <h2>Nova Atividade</h2>
+      <label for="disciplina">Disciplina</label>
+      <select id="disciplina"><option>Linguagens</option><option>Matemática</option><option>Ciências Humanas</option><option>Ciências da Natureza</option><option>Disciplinas Técnicas</option></select>
+      <label for="titulo">Título</label><input type="text" id="titulo">
+      <label for="tema">Tema</label><input type="text" id="tema">
+      <label for="descricao">Descrição</label><textarea id="descricao"></textarea>
+      <label for="data">Data de Entrega</label><input type="date" id="data">
+      <label for="hora">Horário</label><input type="time" id="hora">
+      <label for="prioridade">Prioridade</label>
+      <select id="prioridade"><option>Normal</option><option>Média</option><option>Importante</option></select>
+      <button onclick="salvar()">Salvar Atividade</button>
+    </div>
+    <div id="listaAtividades"></div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (!exigirLogin()) return;
+      carregarAtividades();
+    });
+
+    async function carregarAtividades() {
+      const lista = document.getElementById('listaAtividades');
+      try {
+        const atividades = await api('/api/atividades');
+        atividades.sort((a, b) => `${a.data} ${a.hora || ''}`.localeCompare(`${b.data} ${b.hora || ''}`));
+        if (atividades.length === 0) { lista.innerHTML = '<p class="vazio">Nenhuma atividade cadastrada.</p>'; return; }
+        lista.innerHTML = atividades.map((a) => {
+          const concluida = a.status === 'Concluída';
+          return `
+          <div class="card ${concluida ? 'concluida' : ''}">
+            <h3>${escapeHtml(a.titulo)} (${escapeHtml(a.disciplina)})</h3>
+            ${a.tema ? `<p><b>Tema:</b> ${escapeHtml(a.tema)}</p>` : ''}
+            ${a.descricao ? `<p><b>Descrição:</b> ${escapeHtml(a.descricao)}</p>` : ''}
+            <p><b>Entrega:</b> ${escapeHtml(dataHoraTexto(a))}</p>
+            <p><b>Prioridade:</b> ${escapeHtml(a.prioridade)} · <b>Status:</b> ${escapeHtml(a.status)}</p>
+            <div class="acoes">
+              <button class="btn-concluir" onclick="alternarStatus('${escapeHtml(a.id)}', '${concluida ? 'Pendente' : 'Concluída'}')">${concluida ? 'Reabrir' : 'Concluir'}</button>
+              <button class="btn-excluir" onclick="excluir('${escapeHtml(a.id)}')">Excluir</button>
+            </div>
+          </div>`;
+        }).join('');
+      } catch (err) {
+        console.error(err);
+        lista.innerHTML = '<p class="vazio">Erro ao carregar atividades.</p>';
+      }
+    }
+
+    async function salvar() {
+      const corpo = {
+        disciplina: document.getElementById('disciplina').value,
+        titulo: document.getElementById('titulo').value,
+        tema: document.getElementById('tema').value,
+        descricao: document.getElementById('descricao').value,
+        data: document.getElementById('data').value,
+        hora: document.getElementById('hora').value,
+        prioridade: document.getElementById('prioridade').value
+      };
+      if (!corpo.titulo.trim() || !corpo.data) { alert('Preencha ao menos o Título e a Data!'); return; }
+      try {
+        await api('/api/atividades', { method: 'POST', body: corpo });
+        ['titulo', 'tema', 'descricao', 'data', 'hora'].forEach((id) => { document.getElementById(id).value = ''; });
+        carregarAtividades();
+      } catch (err) { alert(err.message); }
+    }
+
+    async function alternarStatus(id, status) {
+      try { await api('/api/atividades/' + id, { method: 'PATCH', body: { status } }); carregarAtividades(); }
+      catch (err) { alert(err.message); }
+    }
+
+    async function excluir(id) {
+      if (!confirm('Deseja excluir esta atividade?')) return;
+      try { await api('/api/atividades/' + id, { method: 'DELETE' }); carregarAtividades(); }
+      catch (err) { alert(err.message); }
+    }
+  </script>
+</body>
+</html>

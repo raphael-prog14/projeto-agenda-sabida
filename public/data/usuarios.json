@@ -1,0 +1,9 @@
+[
+  {
+    "id": "1",
+    "nome": "Bibis",
+    "email": "bibis@gmail.com",
+    "usuario": "bibis",
+    "senhaHash": "scrypt$849937ed8f44cd57a0fa871026cf2ad5$7ff67f660e7152693ff4e2f7171c25913ef9229345e82a3d74a776b07942356fa0e3d4647aed476d76d5b1fbb1ae82bbe9ed2ec355059173eb8f3e7af98c88c5"
+  }
+]

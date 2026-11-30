@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Disciplinas - Agenda Inteligente Escolar</title>
+  <link rel="stylesheet" href="estilo.css">
+  <style>textarea{ height:120px; } .card p{ white-space:pre-wrap; }</style>
+</head>
+<body>
+  <header>📚 Conteúdo das Disciplinas</header>
+  <div class="container">
+    <a class="voltar" href="dashboard.html">← Voltar ao Dashboard</a>
+    <div class="formulario">
+      <h2>Novo Conteúdo Estudado</h2>
+      <label for="disciplina">Disciplina</label>
+      <select id="disciplina"><option>Linguagens</option><option>Matemática</option><option>Ciências Humanas</option><option>Ciências da Natureza</option><option>Disciplinas Técnicas</option></select>
+      <label for="tema">Tema</label><input type="text" id="tema" placeholder="Ex: Equação do 2º Grau">
+      <label for="conteudo">Conteúdo</label><textarea id="conteudo" placeholder="Digite as anotações..."></textarea>
+      <button onclick="salvar()">Salvar Conteúdo</button>
+    </div>
+    <div id="listaDisciplinas"></div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (!exigirLogin()) return;
+      carregarDisciplinas();
+    });
+
+    async function carregarDisciplinas() {
+      const lista = document.getElementById('listaDisciplinas');
+      try {
+        const dados = await api('/api/disciplinas');
+        if (dados.length === 0) { lista.innerHTML = '<p class="vazio">Nenhum conteúdo cadastrado.</p>'; return; }
+        lista.innerHTML = dados.map((d) => `
+          <div class="card">
+            <h3>${escapeHtml(d.disciplina)}</h3>
+            <h4>Tema: ${escapeHtml(d.tema)}</h4>
+            <p>${escapeHtml(d.conteudo)}</p>
+            <div class="acoes"><button class="btn-excluir" onclick="excluir('${escapeHtml(d.id)}')">Excluir</button></div>
+          </div>`).join('');
+      } catch (err) {
+        console.error(err);
+        lista.innerHTML = '<p class="vazio">Erro ao carregar conteúdos.</p>';
+      }
+    }
+
+    async function salvar() {
+      const corpo = {
+        disciplina: document.getElementById('disciplina').value,
+        tema: document.getElementById('tema').value,
+        conteudo: document.getElementById('conteudo').value
+      };
+      if (!corpo.tema.trim() || !corpo.conteudo.trim()) { alert('Preencha o Tema e o Conteúdo!'); return; }
+      try {
+        await api('/api/disciplinas', { method: 'POST', body: corpo });
+        document.getElementById('tema').value = '';
+        document.getElementById('conteudo').value = '';
+        carregarDisciplinas();
+      } catch (err) { alert(err.message); }
+    }
+
+    async function excluir(id) {
+      if (!confirm('Excluir este conteúdo?')) return;
+      try { await api('/api/disciplinas/' + id, { method: 'DELETE' }); carregarDisciplinas(); }
+      catch (err) { alert(err.message); }
+    }
+  </script>
+</body>
+</html>

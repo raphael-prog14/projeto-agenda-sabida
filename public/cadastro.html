@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tela de Cadastro</title>
+  <style>
+    *{ margin:0; padding:0; box-sizing:border-box; font-family:Arial, Helvetica, sans-serif; }
+    body{ background:linear-gradient(135deg,#fff,#838383); display:flex; justify-content:center; align-items:center; min-height:100vh; padding:15px; }
+    .container{ background:#3d59ab; width:100%; max-width:400px; padding:30px; border-radius:15px; color:white; }
+    .container h2{ text-align:center; margin:15px 0 20px; }
+    .container a{ color:white; font-weight:bold; }
+    .input-box{ margin-bottom:15px; }
+    .input-box label{ display:block; margin-bottom:5px; font-weight:bold; }
+    .input-box input{ width:100%; padding:10px; border-radius:8px; border:none; font-size:16px; }
+    button{ width:100%; padding:12px; background:#00193f; color:white; border:none; border-radius:8px; font-size:17px; cursor:pointer; }
+    button:hover{ background:#200667; }
+    button:disabled{ opacity:.6; cursor:wait; }
+    #mensagem{ margin-top:15px; text-align:center; font-weight:bold; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <a href="index.html">Voltar para Login</a>
+    <h2>Cadastro</h2>
+    <form id="cadastroForm">
+      <div class="input-box"><label for="nome">Nome Completo</label><input type="text" id="nome" required></div>
+      <div class="input-box"><label for="email">E-mail</label><input type="email" id="email" required></div>
+      <div class="input-box"><label for="usuario">Usuário</label><input type="text" id="usuario" required></div>
+      <div class="input-box"><label for="senha">Senha</label><input type="password" id="senha" required autocomplete="new-password"></div>
+      <div class="input-box"><label for="confirmarSenha">Confirmar Senha</label><input type="password" id="confirmarSenha" required autocomplete="new-password"></div>
+      <button type="submit" id="btnCadastrar">Cadastrar</button>
+    </form>
+    <p id="mensagem"></p>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    document.getElementById('cadastroForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const nome = document.getElementById('nome').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const usuario = document.getElementById('usuario').value.trim();
+      const senha = document.getElementById('senha').value;
+      const confirmar = document.getElementById('confirmarSenha').value;
+      const mensagem = document.getElementById('mensagem');
+      const btn = document.getElementById('btnCadastrar');
+
+      if (senha.length < 6) { mensagem.style.color = 'yellow'; mensagem.textContent = 'A senha deve ter pelo menos 6 caracteres.'; return; }
+      if (senha !== confirmar) { mensagem.style.color = 'yellow'; mensagem.textContent = 'As senhas não coincidem.'; return; }
+
+      btn.disabled = true;
+      try {
+        await api('/api/cadastro', { method: 'POST', body: { nome, email, usuario, senha }, semRedirect: true });
+        mensagem.style.color = 'lightgreen';
+        mensagem.textContent = 'Cadastro realizado! Redirecionando...';
+        setTimeout(() => { window.location.href = 'index.html'; }, 1500);
+      } catch (err) {
+        mensagem.style.color = 'yellow';
+        mensagem.textContent = err instanceof TypeError ? 'Erro ao conectar com o servidor.' : err.message;
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

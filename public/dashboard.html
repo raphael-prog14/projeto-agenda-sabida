@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agenda Inteligente Escolar - Dashboard</title>
+  <style>
+    *{ margin:0; padding:0; box-sizing:border-box; font-family:Arial, Helvetica, sans-serif; }
+    body{ background:#eef3f8; }
+    header{ min-height:70px; background:#1565C0; color:white; display:flex; justify-content:space-between; align-items:center; padding:15px 20px; box-shadow:0 3px 10px rgba(0,0,0,.2); gap:10px; flex-wrap:wrap; }
+    .usuario{ font-size:18px; display:flex; align-items:center; gap:10px; }
+    .container{ display:flex; }
+    .menu{ width:240px; background:#1E3A5F; min-height:calc(100vh - 70px); padding:20px 0; }
+    .menu ul{ list-style:none; }
+    .menu li{ margin:8px 12px; }
+    .menu li a{ display:block; color:white; text-decoration:none; padding:14px 18px; border-radius:10px; transition:.3s; font-size:17px; }
+    .menu li a:hover{ background:#2E5B91; }
+    .conteudo{ flex:1; padding:30px; min-width:0; }
+    .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:20px; }
+    .card{ background:white; padding:25px; border-radius:15px; box-shadow:0 5px 15px rgba(0,0,0,.1); }
+    .card h3{ color:#1565C0; margin-bottom:15px; }
+    .numero{ font-size:35px; font-weight:bold; }
+    .linha{ margin-top:35px; display:grid; grid-template-columns:2fr 1fr; gap:20px; }
+    .painel{ background:white; border-radius:15px; padding:20px; box-shadow:0 5px 15px rgba(0,0,0,.1); overflow-x:auto; }
+    table{ width:100%; border-collapse:collapse; }
+    table th{ background:#1565C0; color:white; padding:12px; }
+    table td{ padding:12px; border-bottom:1px solid #ddd; text-align:center; }
+    .relogio{ font-size:22px; margin-top:15px; color:#1565C0; font-weight:bold; }
+    .btn-sair{ background:#d32f2f; color:white; border:none; padding:8px 15px; border-radius:6px; cursor:pointer; }
+    @media (max-width:800px){
+      .container{ flex-direction:column; }
+      .menu{ width:100%; min-height:0; padding:10px 0; }
+      .linha{ grid-template-columns:1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h2>Agenda Inteligente Escolar</h2>
+    <div class="usuario">
+      <span id="nomeUsuario">Olá, Usuário</span>
+      <button class="btn-sair" onclick="sair()">Sair</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <nav class="menu">
+      <ul>
+        <li><a href="calendario.html">📅 Calendário</a></li>
+        <li><a href="disciplina.html">📖 Disciplinas</a></li>
+        <li><a href="atividades.html">📝 Atividades</a></li>
+        <li><a href="provas.html">📌 Provas</a></li>
+        <li><a href="alarme.html">⏰ Alarmes</a></li>
+        <li><a href="desempenho.html">📊 Desempenho</a></li>
+      </ul>
+    </nav>
+
+    <main class="conteudo">
+      <div class="cards">
+        <div class="card"><h3>Atividades pendentes</h3><div class="numero" id="numAtividades">0</div></div>
+        <div class="card"><h3>Provas</h3><div class="numero" id="numProvas">0</div></div>
+        <div class="card"><h3>Alarmes</h3><div class="numero" id="numAlarmes">0</div></div>
+        <div class="card"><h3>Disciplinas</h3><div class="numero" id="numDisciplinas">0</div></div>
+      </div>
+
+      <div class="linha">
+        <div class="painel">
+          <h2>Próximas Atividades</h2><br>
+          <table>
+            <thead><tr><th>Disciplina</th><th>Atividade</th><th>Entrega</th><th>Prioridade</th></tr></thead>
+            <tbody id="tabelaAtividades"><tr><td colspan="4">Carregando...</td></tr></tbody>
+          </table>
+        </div>
+        <div class="painel">
+          <h2>Hoje</h2><br>
+          <p id="data"></p>
+          <div class="relogio" id="hora"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const sessao = exigirLogin();
+      if (!sessao) return;
+      document.getElementById('nomeUsuario').textContent = `Olá, ${sessao.nome}`;
+      carregarDashboard();
+      atualizarRelogio();
+      setInterval(atualizarRelogio, 1000);
+    });
+
+    async function carregarDashboard() {
+      const tbody = document.getElementById('tabelaAtividades');
+      try {
+        const dados = await api('/api/dashboard/resumo');
+        document.getElementById('numAtividades').textContent = dados.atividadesPendentes;
+        document.getElementById('numProvas').textContent = dados.totalProvas;
+        document.getElementById('numAlarmes').textContent = dados.totalAlarmes;
+        document.getElementById('numDisciplinas').textContent = dados.totalDisciplinas;
+
+        if (dados.proximasAtividades.length === 0) {
+          tbody.innerHTML = "<tr><td colspan='4'>Nenhuma atividade pendente.</td></tr>";
+          return;
+        }
+        tbody.innerHTML = dados.proximasAtividades.map((a) => `
+          <tr>
+            <td>${escapeHtml(a.disciplina)}</td>
+            <td>${escapeHtml(a.titulo)}</td>
+            <td>${escapeHtml(dataHoraTexto(a))}</td>
+            <td><b>${escapeHtml(a.prioridade)}</b></td>
+          </tr>`).join('');
+      } catch (err) {
+        console.error('Erro ao carregar resumo do dashboard:', err);
+        tbody.innerHTML = "<tr><td colspan='4'>Erro ao carregar dados.</td></tr>";
+      }
+    }
+
+    function atualizarRelogio() {
+      const agora = new Date();
+      document.getElementById('hora').textContent = agora.toLocaleTimeString('pt-BR');
+      document.getElementById('data').textContent = agora.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calendário - Agenda Inteligente Escolar</title>
+  <link rel="stylesheet" href="estilo.css">
+  <style>
+    .topo{ display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; gap:10px; }
+    .topo button{ width:auto; padding:10px 16px; font-size:15px; }
+    #mesAno{ font-size:26px; font-weight:bold; color:#1565C0; text-align:center; }
+    .calendario{ background:white; border-radius:15px; padding:20px; box-shadow:0 5px 15px rgba(0,0,0,.1); overflow-x:auto; }
+    .grade{ min-width:560px; }
+    .diasSemana{ display:grid; grid-template-columns:repeat(7,1fr); text-align:center; font-weight:bold; color:#1565C0; margin-bottom:15px; }
+    .dias{ display:grid; grid-template-columns:repeat(7,1fr); gap:10px; }
+    .dia{ min-height:90px; border-radius:10px; background:#f5f5f5; padding:8px; cursor:pointer; overflow:hidden; }
+    .dia.hoje{ background:#1565C0; color:white; }
+    .dia.selecionado{ outline:3px solid #f39c12; }
+    .chip{ display:block; font-size:11px; margin-top:3px; padding:2px 4px; border-radius:4px; color:white; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .chip.atividade{ background:#1565C0; } .chip.prova{ background:#d32f2f; } .chip.alarme{ background:#f39c12; }
+    .dia.hoje .chip.atividade{ background:#0d3c7a; }
+    #detalhes{ margin-top:20px; background:white; border-radius:15px; padding:20px; box-shadow:0 5px 15px rgba(0,0,0,.1); }
+    #detalhes li{ margin:8px 0 8px 20px; }
+    .legenda{ margin-top:10px; font-size:13px; }
+  </style>
+</head>
+<body>
+  <header>📅 Calendário Escolar</header>
+  <div class="container">
+    <a class="voltar" href="dashboard.html">← Voltar ao Dashboard</a>
+    <div class="topo">
+      <button onclick="mesAnterior()">◀ Anterior</button>
+      <div id="mesAno"></div>
+      <button onclick="proximoMes()">Próximo ▶</button>
+    </div>
+    <div class="calendario">
+      <div class="grade">
+        <div class="diasSemana"><div>Dom</div><div>Seg</div><div>Ter</div><div>Qua</div><div>Qui</div><div>Sex</div><div>Sáb</div></div>
+        <div class="dias" id="dias"></div>
+      </div>
+      <p class="legenda">🟦 Atividade &nbsp; 🟥 Prova &nbsp; 🟧 Alarme</p>
+    </div>
+    <div id="detalhes">Clique em um dia para ver os compromissos.</div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+    // Dia 1 evita o bug de "pular" meses (ex.: 31/jan + 1 mês = 3/mar)
+    const dataAtual = new Date(); dataAtual.setDate(1);
+    let eventosPorDia = {};
+    let diaSelecionado = null;
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!exigirLogin()) return;
+      await carregarEventos();
+      gerarCalendario();
+    });
+
+    async function carregarEventos() {
+      eventosPorDia = {};
+      const adicionar = (data, tipo, titulo, hora, extra) => {
+        if (!data) return;
+        if (!eventosPorDia[data]) eventosPorDia[data] = [];
+        eventosPorDia[data].push({ tipo, titulo, hora, extra });
+      };
+      try {
+        const [atividades, provas, alarmes] = await Promise.all([api('/api/atividades'), api('/api/provas'), api('/api/alarmes')]);
+        atividades.forEach((a) => adicionar(a.data, 'atividade', a.titulo, a.hora, a.disciplina));
+        provas.forEach((p) => adicionar(p.data, 'prova', p.nome, p.hora, p.disciplina));
+        alarmes.forEach((a) => adicionar(a.data, 'alarme', a.titulo, a.hora, a.disciplina));
+        Object.values(eventosPorDia).forEach((l) => l.sort((x, y) => (x.hora || '').localeCompare(y.hora || '')));
+      } catch (err) { console.error('Erro ao carregar eventos:', err); }
+    }
+
+    function gerarCalendario() {
+      const dias = document.getElementById('dias');
+      dias.innerHTML = '';
+      const ano = dataAtual.getFullYear();
+      const mes = dataAtual.getMonth();
+      const primeiroDia = new Date(ano, mes, 1).getDay();
+      const ultimoDia = new Date(ano, mes + 1, 0).getDate();
+      const hoje = dataLocalISO();
+
+      document.getElementById('mesAno').textContent = `${MESES[mes]} ${ano}`;
+      for (let i = 0; i < primeiroDia; i++) dias.appendChild(document.createElement('div'));
+
+      for (let i = 1; i <= ultimoDia; i++) {
+        const chave = `${ano}-${pad2(mes + 1)}-${pad2(i)}`;
+        const dia = document.createElement('div');
+        dia.className = 'dia';
+        if (chave === hoje) dia.classList.add('hoje');
+        if (chave === diaSelecionado) dia.classList.add('selecionado');
+
+        const eventos = eventosPorDia[chave] || [];
+        dia.innerHTML = `<b>${i}</b>` +
+          eventos.slice(0, 2).map((e) => `<span class="chip ${e.tipo}">${escapeHtml(e.titulo)}</span>`).join('') +
+          (eventos.length > 2 ? `<span class="chip" style="background:#666">+${eventos.length - 2}</span>` : '');
+        dia.onclick = () => { diaSelecionado = chave; gerarCalendario(); mostrarDetalhes(chave); };
+        dias.appendChild(dia);
+      }
+      if (diaSelecionado) mostrarDetalhes(diaSelecionado);
+    }
+
+    function mostrarDetalhes(chave) {
+      const eventos = eventosPorDia[chave] || [];
+      const rotulo = { atividade: '📝 Atividade', prova: '📌 Prova', alarme: '⏰ Alarme' };
+      document.getElementById('detalhes').innerHTML = `<h3>${formatarData(chave)}</h3>` + (eventos.length
+        ? '<ul>' + eventos.map((e) => `<li>${rotulo[e.tipo]}: <b>${escapeHtml(e.titulo)}</b>${e.hora ? ' às ' + escapeHtml(e.hora) : ''} (${escapeHtml(e.extra)})</li>`).join('') + '</ul>'
+        : '<p class="vazio">Nenhum compromisso neste dia.</p>');
+    }
+
+    function proximoMes() { dataAtual.setMonth(dataAtual.getMonth() + 1); gerarCalendario(); }
+    function mesAnterior() { dataAtual.setMonth(dataAtual.getMonth() - 1); gerarCalendario(); }
+  </script>
+</body>
+</html>

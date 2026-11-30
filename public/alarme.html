@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agenda Inteligente - Alarmes</title>
+  <link rel="stylesheet" href="estilo.css">
+  <style>:root{ --cor-card:#f39c12; }</style>
+</head>
+<body>
+  <header>⏰ Alarmes Escolares</header>
+  <div class="container">
+    <a class="voltar" href="dashboard.html">← Voltar ao Dashboard</a>
+    <div class="formulario">
+      <h2>Novo Alarme</h2>
+      <label for="disciplina">Disciplina</label>
+      <select id="disciplina"><option>Linguagens</option><option>Matemática</option><option>Ciências Humanas</option><option>Ciências da Natureza</option><option>Disciplinas Técnicas</option></select>
+      <label for="titulo">Título do Alarme</label><input type="text" id="titulo">
+      <label for="data">Data</label><input type="date" id="data">
+      <label for="hora">Horário</label><input type="time" id="hora">
+      <label for="prioridade">Prioridade</label>
+      <select id="prioridade"><option>Normal</option><option>Média</option><option>Importante</option></select>
+      <label for="obs">Observação</label><textarea id="obs"></textarea>
+      <button onclick="salvar()">Salvar Alarme</button>
+    </div>
+    <div id="listaAlarmes"></div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    let alarmes = [];
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!exigirLogin()) return;
+      await carregarAlarmes();
+      verificarNotificacoes();
+      setInterval(verificarNotificacoes, 15000);
+    });
+
+    function renderizar() {
+      const lista = document.getElementById('listaAlarmes');
+      if (alarmes.length === 0) { lista.innerHTML = '<p class="vazio">Nenhum alarme cadastrado.</p>'; return; }
+      lista.innerHTML = alarmes.map((a) => `
+        <div class="card ${a.avisado ? 'concluida' : ''}">
+          <h3>${escapeHtml(a.titulo)} (${escapeHtml(a.disciplina)})</h3>
+          <p><b>Data:</b> ${escapeHtml(dataHoraTexto(a))} ${a.avisado ? '· ✔ já disparado' : ''}</p>
+          ${a.obs ? `<p><b>Observação:</b> ${escapeHtml(a.obs)}</p>` : ''}
+          <div class="acoes"><button class="btn-excluir" onclick="excluir('${escapeHtml(a.id)}')">Excluir</button></div>
+        </div>`).join('');
+    }
+
+    async function carregarAlarmes() {
+      try {
+        alarmes = await api('/api/alarmes');
+        alarmes.sort((a, b) => `${a.data} ${a.hora}`.localeCompare(`${b.data} ${b.hora}`));
+        renderizar();
+      } catch (err) {
+        console.error(err);
+        document.getElementById('listaAlarmes').innerHTML = '<p class="vazio">Erro ao carregar alarmes.</p>';
+      }
+    }
+
+    async function salvar() {
+      const corpo = {};
+      ['disciplina', 'titulo', 'data', 'hora', 'prioridade', 'obs'].forEach((id) => { corpo[id] = document.getElementById(id).value; });
+      if (!corpo.titulo.trim() || !corpo.data || !corpo.hora) { alert('Preencha Título, Data e Hora do Alarme!'); return; }
+      try {
+        await api('/api/alarmes', { method: 'POST', body: corpo });
+        ['titulo', 'data', 'hora', 'obs'].forEach((id) => { document.getElementById(id).value = ''; });
+        await carregarAlarmes();
+      } catch (err) { alert(err.message); }
+    }
+
+    async function excluir(id) {
+      if (!confirm('Excluir este alarme?')) return;
+      try { await api('/api/alarmes/' + id, { method: 'DELETE' }); carregarAlarmes(); }
+      catch (err) { alert(err.message); }
+    }
+
+    // Dispara alarmes cujo horário já chegou (usa data/hora LOCAIS) e grava "avisado" no servidor
+    async function verificarNotificacoes() {
+      const agora = `${dataLocalISO()} ${horaLocal()}`;
+      const vencidos = alarmes.filter((a) => !a.avisado && `${a.data} ${a.hora}` <= agora);
+      for (const a of vencidos) {
+        a.avisado = true;
+        try { await api('/api/alarmes/' + a.id, { method: 'PATCH', body: { avisado: true } }); } catch (e) { console.error(e); }
+        renderizar();
+        alert(`⏰ ALARME!\n\n${a.titulo}\nDisciplina: ${a.disciplina}`);
+      }
+    }
+  </script>
+</body>
+</html>
