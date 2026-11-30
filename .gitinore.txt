@@ -1,0 +1,12 @@
+node_modules/
+.env
+.env.local
+
+# Arquivos temporários
+*.log
+.DS_Store
+thumbs.db
+
+# Dados Privados
+data/usuarios.json
+data/sessoes.json
